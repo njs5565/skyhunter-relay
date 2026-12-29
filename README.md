@@ -16,6 +16,8 @@ checks. Render terminates TLS and public game clients use wss://<service>/v1.
 The first text message is HOST coop, HOST duel, JOIN coop CODE or JOIN duel CODE.
 The relay answers OK CODE ID or a rejection. ID 1 is the host, which receives
 ADD and DEL messages for guests. LOCK stops new joins. Only the host can KICK.
+Clients send PING every 2.5 seconds and receive PONG. Nine seconds of silence
+ends a connection. LEAVE exits immediately. END tells guests their host left.
 Each binary message starts with a signed four-byte big-endian destination ID,
 replaced by the sender ID on delivery. The host can broadcast to all (0) or
 exclude a peer (negative ID). Guests can only send to the host.

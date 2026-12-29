@@ -47,13 +47,24 @@ async def test():
             for client in clients:
                 assert await client.recv() == (1).to_bytes(4, 'big') + b'state'
             await host.send('LOCK')
+            await guest.send('LEAVE')
             await guest.close()
             assert await host.recv() == f'DEL {limit}'
             await expect(join, 'STARTED')
+            await host.send('LEAVE')
             await host.close()
             for client in clients:
                 await client.wait_closed()
-            await expect(join, 'MISSING')
+            # A public proxy may finish the local close handshake before
+            # forwarding it upstream. A locked room must never admit a guest.
+            for delay in (0, 0.5, 1, 2, 3):
+                await asyncio.sleep(delay)
+                probe, reply = await open_peer(join)
+                await probe.close()
+                if reply == 'MISSING':
+                    break
+                assert reply == 'STARTED', reply
+            assert reply == 'MISSING', reply
             print('PASS', mode, 'mode, capacity, packets, lock, cleanup')
         assert not rooms
 

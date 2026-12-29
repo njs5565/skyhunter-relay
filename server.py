@@ -133,7 +133,10 @@ async def handle(socket):
         async with asyncio.timeout_at(room.expires):
             window = time.monotonic()
             count = size = 0
-            async for packet in socket:
+            while True:
+                packet = await asyncio.wait_for(socket.recv(), 9)
+                if packet == 'LEAVE':
+                    break
                 if time.monotonic() - window >= 1:
                     window = time.monotonic()
                     count = size = 0
@@ -141,6 +144,9 @@ async def handle(socket):
                 size += len(packet)
                 if count > 300 or size > 1048576:
                     return
+                if packet == 'PING':
+                    await send(socket, 'PONG')
+                    continue
                 await room.forward(peer, packet)
     except (TimeoutError, ConnectionClosed):
         pass
@@ -148,7 +154,9 @@ async def handle(socket):
         room.members.pop(peer, None)
         if peer == 1:
             rooms.pop(code, None)
-            await asyncio.gather(*(guest.close(1001, 'Host left') for guest in room.members.values()))
+            guests = list(room.members.values())
+            await asyncio.gather(*(send(guest, 'END') for guest in guests))
+            await asyncio.gather(*(guest.close(1001, 'Host left') for guest in guests))
         elif 1 in room.members:
             await send(room.members[1], f'DEL {peer}')
 
